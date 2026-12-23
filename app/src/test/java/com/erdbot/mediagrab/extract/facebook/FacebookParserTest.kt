@@ -86,4 +86,11 @@ class FacebookParserTest {
         assertEquals("555555555", FacebookExtractor.videoId("https://www.facebook.com/someone/videos/a-title/555555555/"))
         assertNull(FacebookExtractor.videoId("https://www.facebook.com/share/v/1AbCdEfG/"))
     }
+
+    @Test
+    fun shareImageOfAVideoPageIsNotAPhoto() {
+        val html = """<meta property="og:type" content="video.other" />
+            <meta property="og:image" content="https://scontent.xx.fbcdn.net/v/t15.5256-10/cover.jpg" />"""
+        assertNull(FacebookParser.parsePhotos("1", html))
+    }
 }

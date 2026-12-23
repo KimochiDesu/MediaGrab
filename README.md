@@ -69,8 +69,8 @@ list in `App.extractors`. Downloads, history and UI are shared.
 ## Releasing an update
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. `./gradlew assembleRelease` on the machine that built the previous release. Android only accepts
-   an update signed with the same key, and it is currently that machine's debug key.
+2. `./gradlew assembleRelease` on a machine that has the release key in `~/MediaGrab-signing`
+   (`keystore.properties` and the key file it names). Android only accepts an update signed with the same key.
 3. Create a GitHub release tagged `vX.Y.Z` and attach the APK. Installed apps pick it up the next
    time they open.
 
@@ -90,5 +90,5 @@ in `local.properties`.
 [GPL-3.0](LICENSE), as required by NewPipeExtractor (GPL-3.0).
 
 - Only download content you have the right to save, and respect each site's terms.
-- Release APKs are currently signed with a debug key. If you later install a build signed with
-  a different key, uninstall the old one first.
+- v1.0.0 and v1.1.0 were signed with a key that is gone. To install a newer version over one of them,
+  uninstall it first. Your saved files in `Downloads/MediaGrab` stay.

@@ -49,7 +49,11 @@ class InstagramExtractor(
             runCatching { return viaGraphql(shortcode, docId) }.onFailure { errors += it }
         }
         runCatching { return viaPublicA1(shortcode) }.onFailure { errors += it }
-        runCatching { viaEmbed(shortcode) }.onFailure { errors += it }.getOrNull()?.let { return it }
+        runCatching { return viaEmbed(shortcode) }.onFailure {
+            // The embed proved the post exists, so its message beats the earlier steps' "not found".
+            if (it is LoginRequiredException) throw it
+            errors += it
+        }
 
         errors.firstOrNull { it is NotFoundException || it is RateLimitedException }?.let { throw it }
         if (!session.isLoggedIn()) {

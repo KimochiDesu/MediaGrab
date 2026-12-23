@@ -1,10 +1,12 @@
 package com.erdbot.mediagrab.extract.instagram
 
 import com.erdbot.mediagrab.extract.Fixtures
+import com.erdbot.mediagrab.extract.LoginRequiredException
 import com.erdbot.mediagrab.extract.MediaType
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class InstagramParserTest {
@@ -59,5 +61,28 @@ class InstagramParserTest {
     @Test
     fun loginWallEmbedReturnsNull() {
         assertNull(InstagramParser.parseEmbed("abc", "<html><title>Login • Instagram</title></html>"))
+    }
+
+    /** The shape instagram.com served for /reel/Chunk8-jurw/ on 2026-12-23: a video with no video_url. */
+    @Test
+    fun reelEmbedWithoutVideoLinkIsNotAPhoto() {
+        val media = JSONObject().put("__typename", "GraphVideo").put("is_video", true).put("display_url", "https://cdn.example/x.jpg")
+        val literal = JSONObject.quote(JSONObject().put("gql_data", JSONObject().put("shortcode_media", media)).toString())
+        val img = """<img class="EmbeddedMediaImage" alt="" src="https://cdn.example/x.jpg" />"""
+        assertThrows(LoginRequiredException::class.java) {
+            InstagramParser.parseEmbed("abc", """<script>{"contextJSON":$literal}</script>$img""")
+        }
+        assertThrows(LoginRequiredException::class.java) {
+            InstagramParser.parseEmbed("abc", """<div data-media-type="GraphVideo">$img</div>""")
+        }
+        val photo = InstagramParser.parseEmbed("abc", """<div data-media-type="GraphImage">$img</div>""")!!
+        assertEquals(MediaType.IMAGE, photo.items.single().type)
+    }
+
+    @Test
+    fun apiVideoWithoutItsFileIsNotAPhoto() {
+        val item = JSONObject("""{"image_versions2":{"candidates":[{"url":"https://cdn.example/x.jpg","width":640,"height":640}]}}""")
+        assertEquals(0, InstagramParser.apiMediaItems(item.put("media_type", 2)).size)
+        assertEquals(MediaType.IMAGE, InstagramParser.apiMediaItems(item.put("media_type", 1)).single().type)
     }
 }

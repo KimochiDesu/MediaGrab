@@ -18,6 +18,7 @@ object FacebookParser {
     private val sdKeys = listOf("browser_native_sd_url", "playable_url", "sd_src_no_ratelimit", "sd_src")
     private val thumbnail = Regex(""""(?:preferred_thumbnail":\{"image":\{"uri|thumbnailImage":\{"uri|thumbnail_src)":"((?:[^"\\]|\\.)+)"""")
     private val ogImage = Regex("""<meta property="og:image" content="([^"]+)"""")
+    private val ogVideo = Regex("""<meta property="og:type" content="video""")
     private val ownerName = Regex(""""(?:owner|video_owner)":\{[^{}]*?"name":"((?:[^"\\]|\\.)+)"""")
 
     fun parse(id: String, html: String): MediaPost? {
@@ -63,7 +64,9 @@ object FacebookParser {
             if ((best[key]?.width ?: -1) < v.width) best[key] = v
         }
         if (best.isEmpty()) {
-            // Public pages always carry a share preview; it is the photo itself, at reduced size.
+            // Public pages always carry a share preview; it is the photo itself, at reduced size,
+            // except on a video's page, where it is only the cover.
+            if (ogVideo.containsMatchIn(html)) return null
             val og = ogImage.find(html)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return null
             if (!isContentPhoto(og)) return null
             best[og] = Variant(og, "image/jpeg")

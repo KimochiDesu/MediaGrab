@@ -1,5 +1,6 @@
 package com.erdbot.mediagrab.extract.instagram
 
+import com.erdbot.mediagrab.extract.LoginRequiredException
 import com.erdbot.mediagrab.extract.MediaItem
 import com.erdbot.mediagrab.extract.MediaPost
 import com.erdbot.mediagrab.extract.MediaType
@@ -10,6 +11,9 @@ import org.json.JSONObject
 
 /** Parses the three response shapes Instagram serves for a post. */
 object InstagramParser {
+
+    /** The private API's media_type of a video. */
+    private const val VIDEO_TYPE = 2
 
     // ---- Private web API (api/v1/media/{id}/info, feed/reels_media): "items" shape ----
 
@@ -42,6 +46,7 @@ object InstagramParser {
             .sortedByDescending { it.width }
         return when {
             videos.isNotEmpty() -> MediaItem(MediaType.VIDEO, thumb, videos)
+            item.optInt("media_type") == VIDEO_TYPE -> null // a video without its file: the images are only its cover
             images.isNotEmpty() -> MediaItem(MediaType.IMAGE, thumb, images)
             else -> null
         }
@@ -93,6 +98,7 @@ object InstagramParser {
     private val contextJson = Regex(""""contextJSON":("(?:[^"\\]|\\.)*")""")
     private val additionalData = Regex("""window\.__additionalDataLoaded\('extra',(\{.*?\})\);</script>""", RegexOption.DOT_MATCHES_ALL)
     private val embedImage = Regex("""class="EmbeddedMediaImage"[^>]*?src="([^"]+)"""")
+    private val embedIsVideo = Regex("""data-media-type="GraphVideo"|\\"is_video\\":true""")
     private val embedUsername = Regex("""class="UsernameText"[^>]*>([^<]+)<""")
 
     /** Returns null when the embed carries no usable media (e.g. it is a login wall). */
@@ -103,6 +109,10 @@ object InstagramParser {
         }
         // Single-image posts still render a plain <img>; videos and carousels need the JSON above.
         val src = embedImage.find(html)?.groupValues?.get(1)?.let(::unescapeHtml) ?: return null
+        // Instagram leaves the file out of many reels' embeds; the <img> is then only the video's cover.
+        if (embedIsVideo.containsMatchIn(html)) {
+            throw LoginRequiredException("This is a video, but Instagram only gave its cover image. Log in to Instagram, or wait a few minutes and try again.")
+        }
         return MediaPost(
             platform = Platform.INSTAGRAM,
             id = id,
